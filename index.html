@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumara · Planejador de estudos</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f2f3fb;color:#172137;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:680px;margin:7vh auto;padding:0 20px} .tag{color:#5237a0;font-weight:750;letter-spacing:.08em}
+h1{font-size:clamp(2rem,6vw,3.2rem);letter-spacing:-.04em;line-height:1.08;margin:.35em 0}
+form{background:#fff;border:1px solid #dce0ef;border-radius:20px;padding:24px;margin-top:24px}
+label{display:block;font-weight:650} input,textarea,button{font:inherit;padding:.65em;width:100%;border-radius:9px}
+input,textarea{border:1px solid #9399b1;margin:.25em 0 .75em} .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}
+button{border:0;background:#5237a0;color:#fff;font-weight:700;cursor:pointer}
+a{color:#5237a0} li{margin-bottom:.45em} #estado{font-weight:650}
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">LUMARA · PORTFÓLIO</span>
+  <h1>Planejador de estudos</h1>
+  <p>Escolha os tópicos e reserve um tempo para estudar. A Lumara distribui o conteúdo em sessões e usa as sessões restantes para revisão.</p>
+  <form id="planejador">
+    <label for="topicos">Tópicos (um por linha)</label>
+    <textarea id="topicos" rows="3" required>Consultas SQL
+Junções de tabelas</textarea>
+    <div class="grid">
+      <div><label for="sessoes">Número de sessões</label><input id="sessoes" type="number" min="1" max="12" value="4" required></div>
+      <div><label for="minutos">Minutos por sessão</label><input id="minutos" type="number" min="15" max="120" value="30" required></div>
+    </div>
+    <button type="submit">Gerar plano</button>
+  </form>
+  <p id="estado" role="status"></p>
+  <ol id="resultado" aria-label="Sessões de estudo"></ol>
+  <p><a href="/docs">Documentação da API</a> · Demonstração sem IA e sem armazenamento de dados.</p>
+</main>
+<script>
+const form = document.querySelector("#planejador");
+const estado = document.querySelector("#estado");
+const resultado = document.querySelector("#resultado");
+
+form.addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const botao = form.querySelector("button");
+  botao.disabled = true;
+  resultado.replaceChildren();
+  estado.textContent = "Gerando plano…";
+  try {
+    const topicos = document.querySelector("#topicos").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const resposta = await fetch("/plano", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        topicos,
+        sessoes: document.querySelector("#sessoes").valueAsNumber,
+        minutos: document.querySelector("#minutos").valueAsNumber
+      })
+    });
+    if (resposta.status === 422) {
+      estado.textContent = "Informe de 1 a 12 tópicos, com até 100 caracteres cada, e confira os limites das sessões.";
+      return;
+    }
+    if (!resposta.ok) throw new Error();
+    const plano = await resposta.json();
+    estado.textContent = plano.sessoes.length + " sessões · " + plano.total_minutos + " minutos no total";
+    for (const sessao of plano.sessoes) {
+      const item = document.createElement("li");
+      item.textContent = sessao.topico + " · " + sessao.atividade + " · " + sessao.minutos + " min";
+      resultado.append(item);
+    }
+  } catch {
+    estado.textContent = "Não foi possível gerar o plano. Tente novamente.";
+  } finally {
+    botao.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
